@@ -1,16 +1,12 @@
-![Market Making Lab](assets/header.svg)
-
-[![Tests and offline demo](https://github.com/Mingju-Zhang-CBS/market-making-lab/actions/workflows/checks.yml/badge.svg)](https://github.com/Mingju-Zhang-CBS/market-making-lab/actions/workflows/checks.yml)
-
-[Research Studio](https://github.com/Mingju-Zhang-CBS) · [Research map](https://github.com/Mingju-Zhang-CBS/Quant)
-
 # Market Making Lab
 
-**Question:** How do conditional value, inventory, collateral and informed order flow interact in a fully inspectable maker account?
+**What happens to market-maker P&L when customers can reject a quote?**
 
-The study implements an independent finite-state binary-contract market, analytical dynamic-programming values, three predeclared quote policies and explicit trade-to-settlement accounting. The project connects mathematical pricing with model risk: every attractive simulation result depends on an assumed customer process.
+A finite-state binary-contract market connects dynamic-programming fair value, quote choice, inventory, collateral and settlement. In the primary price-sensitive scenario, a wider policy captured more per fill, traded less often and earned less on average.
 
-This work is motivated by my interest in trading and market making, including the Akuna Capital 2026 Virtual Quant Trading Challenge. Its environment, implementation and results are newly constructed; original contest questions, interfaces, opponent code and hidden evaluation are outside this repository.
+**Evidence.** The state process, customer demand and information advantage are simulated. The study tests price-sensitive demand and an inelastic baseline on shared random paths.
+
+[Demand experiment](reports/demand/REPORT.md) · [Methods](docs/METHODS.md) · [Reproduce](#reproduce-the-study) · [Research directory](https://github.com/Mingju-Zhang-CBS/Quant)
 
 ## Price-sensitive demand
 
@@ -24,42 +20,30 @@ In the predetermined primary-seed, 25%-informed, width-0.04 case:
 |Inventory skew|0.0243|22.20%|2.7769|
 |Inventory + uncertainty|-0.1157|11.75%|2.2909|
 
-The wider policy earns more capture per accepted fill but loses uninformed demand and receives worse markouts. Its original inelastic-demand mean-P&L ranking reverses in this scenario. These are assumed customer distributions, not market-calibrated results. All seeds, environments, paired intervals and accounting diagnostics remain in the [executed report](reports/demand/REPORT.md).
+The wider policy earns more capture per accepted fill but loses uninformed demand and receives worse markouts. Its original inelastic-demand mean-P&L ranking reverses in this scenario. The result is conditional on the simulated customer distributions. All seeds, environments, paired intervals and accounting diagnostics remain in the [executed report](reports/demand/REPORT.md).
 
 ![Demand, fills and P&L](reports/demand/demand_tradeoff.png)
 
-```bash
+## Reproduce the study
+
+Use **Python 3.12** and an isolated environment:
+
+```text
+python -m venv .venv
+```
+
+Activate with `.venv\Scripts\Activate.ps1` on Windows PowerShell or `source .venv/bin/activate` on macOS/Linux. Then:
+
+```text
+python -m pip install -r requirements.lock.txt
+python -m pip install --no-deps -e .
+python -m pytest
 python -m market_making_lab --demand-study --output local-runs/demand
 ```
 
-## Legacy inelastic-demand baseline
+After installing dependencies, the demonstration runs offline without a GPU, company account, model endpoint or paid API. Use a new or empty output directory. The recorded price-sensitive run is in [`reports/demand/`](reports/demand/REPORT.md). To run the inelastic baseline, use `python -m market_making_lab --demo --output local-runs/demo`.
 
-The study compares three policies across 0%, 25% and 50% informed flow using **1,000 shared paths and 100 steps**, producing **nine cases and 9,000 terminal account outcomes**. All policies use the same initial cash, inventory cap and fee.
-
-The model's initial DP value is **0.454545**. An independent 100,000-path check gives **0.453600**, standard error **0.001574**.
-
-For the predeclared 25% informed-flow case, currency amounts per maker account are:
-
-| Policy | Mean P&L | Loss CVaR, worst 5% | Mean absolute inventory |
-| --- | ---: | ---: | ---: |
-| fixed_spread | 1.273 | 7.287 | 4.842 |
-| inventory_skew | 1.293 | 6.666 | 4.493 |
-| inventory_uncertainty | 2.049 | 5.910 | 4.583 |
-
-**Research judgment:** inventory-aware rules reduce inventory exposure in this case, but demand assumptions matter. Uninformed customers accept a randomly selected side regardless of quoted spread. Wider quotes therefore receive a mechanical advantage from that part of the model. This is a limitation to explain, not an optimal-spread or real-market profitability conclusion.
-
-![All policy and order-flow cases](reports/demo/policy_comparison.png)
-
-## Skills demonstrated
-
-| Capability | Inspectable evidence |
-| --- | --- |
-| Conditional pricing | Eleven-state transition matrix and backward DP, checked with independent Monte Carlo. |
-| Market microstructure reasoning | Current-information quotes, declared next-state information advantage and post-fill markouts. |
-| Inventory and capital | Integer unit trades, inventory caps, paid-cash updates and worst-case short collateral. |
-| Experimental design | Common state/flow randomness and nine fixed cases; no best-row promotion. |
-| Risk measurement | Terminal distribution, loss-tail conventions, inventory occupation and cost attribution. |
-| Software verification | Independent cash examples, future-state quote tests and per-step/terminal accounting invariants. |
+Run `python examples/explain_account.py` to trace paid cash without simulating all cases. The Python interface exposes `Config`, `fair_values`, `shared_paths`, `simulate` and `execute` in [`core.py`](market_making_lab/core.py). Invalid sizes, quote grids, fractional inventory and malformed external path arrays are rejected.
 
 ## Complete simulation workflow
 
@@ -87,36 +71,44 @@ The default largest terminal attribution residual is **6.61e-13** currency units
 
 ![Terminal P&L distribution](reports/demo/pnl_distribution.png)
 
-## Reproduce the study
+## Legacy inelastic-demand baseline
 
-Use **Python 3.12** and an isolated environment:
+The study compares three policies across 0%, 25% and 50% informed flow using **1,000 shared paths and 100 steps**, producing **nine cases and 9,000 terminal account outcomes**. All policies use the same initial cash, inventory cap and fee.
 
-```text
-python -m venv .venv
-```
+The model's initial DP value is **0.454545**. An independent 100,000-path check gives **0.453600**, standard error **0.001574**.
 
-Activate with `.venv\Scripts\Activate.ps1` on Windows PowerShell or `source .venv/bin/activate` on macOS/Linux. Then:
+For the predeclared 25% informed-flow case, currency amounts per maker account are:
 
-```text
-python -m pip install -r requirements.lock.txt
-python -m pip install --no-deps -e .
-python -m pytest
-python -m market_making_lab --demo --output local-runs/demo
-```
+| Policy | Mean P&L | Loss CVaR, worst 5% | Mean absolute inventory |
+| --- | ---: | ---: | ---: |
+| fixed_spread | 1.273 | 7.287 | 4.842 |
+| inventory_skew | 1.293 | 6.666 | 4.493 |
+| inventory_uncertainty | 2.049 | 5.910 | 4.583 |
 
-After installing dependencies, the demonstration runs offline without a GPU, company account, model endpoint or paid API. Use a new or empty output directory. Saved examples in `reports/demo/` contain the recorded run; `local-runs/` and `private-data/` are ignored.
+**Research judgment:** inventory-aware rules reduce inventory exposure in this case, but demand assumptions matter. Uninformed customers accept a randomly selected side regardless of quoted spread. Wider quotes therefore receive a mechanical advantage from that part of the model. This is a limitation to explain, not an optimal-spread or real-market profitability conclusion.
 
-Run `python examples/explain_account.py` to trace paid cash without simulating all cases. The Python interface exposes `Config`, `fair_values`, `shared_paths`, `simulate` and `execute` in [`core.py`](market_making_lab/core.py). Invalid sizes, quote grids, fractional inventory and malformed external path arrays are rejected.
+![All policy and order-flow cases](reports/demo/policy_comparison.png)
 
 ## Outputs and verification
 
-`comparison.csv` contains all nine aggregate rows. `path_results.csv` retains every terminal outcome and P&L component. `sample_ledgers.csv` traces the first path of each case. The manifest binds source, dependencies, configuration and the shared-path fingerprint.
+The demand study's [comparison.csv](reports/demand/comparison.csv) contains the 108 predetermined rows. The legacy report's [comparison.csv](reports/demo/comparison.csv) contains its nine aggregate rows. The legacy `path_results.csv` retains every terminal outcome and P&L component. `sample_ledgers.csv` traces the first path of each case. The manifest binds source, dependencies, configuration and the shared-path fingerprint.
 
 [`test_market.py`](tests/test_market.py) checks independent probability evolution, Monte Carlo agreement, cash/fee arithmetic, short collateral, inventory limits, quote boundaries, future-state isolation, identical-fill fee effects and P&L conservation. Timing describes a local simulation workload before plotting, not order-routing latency.
 
 ## Limits and next questions
 
-There is one potential customer per step, no queue, no price-sensitive noise demand, no calibrated arrival intensity and no borrowing or financing spread. Informed takers see the next state by assumption. Parameters are illustrative rather than estimated; a single seed cannot establish robust trading performance. A more realistic extension would estimate fill demand and adverse-selection behavior on lawful public data before interpreting policy rankings economically.
+Both simulations assume one potential customer per step and a next-state information advantage for informed takers. The legacy baseline uses inelastic noise demand. The price-sensitive study adds reservation values to model quote rejection. Queue position, arrival intensity, financing and market calibration are outside both designs. A useful next experiment would estimate fill and adverse-selection behavior from appropriately licensed market data.
+
+## Skills demonstrated
+
+| Capability | Inspectable evidence |
+| --- | --- |
+| Conditional pricing | Eleven-state transition matrix and backward DP, checked with independent Monte Carlo. |
+| Market microstructure reasoning | Current-information quotes, declared next-state information advantage and post-fill markouts. |
+| Inventory and capital | Integer unit trades, inventory caps, paid-cash updates and worst-case short collateral. |
+| Experimental design | Shared state and flow draws across 108 demand cases and nine legacy cases. |
+| Risk measurement | Terminal distribution, loss-tail conventions, inventory occupation and cost attribution. |
+| Software verification | Independent cash examples, future-state quote tests and per-step/terminal accounting invariants. |
 
 ## Reading guide
 
@@ -127,3 +119,5 @@ There is one potential customer per step, no queue, no price-sensitive noise dem
 - [Provenance](docs/PROVENANCE.md): authorship boundaries, public references and data rights.
 
 Research direction was selected by Mingju Zhang. Implementation, experiments, tests and documentation were AI-assisted; [provenance](docs/PROVENANCE.md) distinguishes public methods and competition experience. The [MIT license](LICENSE) applies to new code; dependency and data rights remain separate.
+
+The independently built simulation was motivated in part by the Akuna Capital Virtual Quant Trading Challenge. [Provenance](docs/PROVENANCE.md) describes the separate public model and competition experience. [Tests and demo runs](https://github.com/Mingju-Zhang-CBS/market-making-lab/actions/workflows/checks.yml)
